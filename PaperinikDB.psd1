@@ -49,7 +49,7 @@
 
             # The web address of an icon which can be used in galleries to represent this module
             #IconUri = "http://pesterbdd.com/images/Pester.png"
-            IconUri    = 'https://raw.githubusercontent.com/OpusTecnica/PaperinikDB/main/paperinikintera.png'
+            IconUri    = 'https://github.com/opustecnica/PaperinikDB/blob/2e3b209ac64e4c8fdda70c27a4411c3b97b82378/paperinikintera.png'
 
 
             # The web address of this module's project or support homepage.

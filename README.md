@@ -4,7 +4,7 @@
 [![License](https://img.shields.io/github/license/OpusTecnica/PaperinikDB)](https://github.com/OpusTecnica/PaperinikDB/LICENSE)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/OpusTecnica/PaperinikDB/main/paperinikintera.png" alt="PaperinikDB Logo" width="200">
+  <img src="https://github.com/opustecnica/PaperinikDB/blob/2e3b209ac64e4c8fdda70c27a4411c3b97b82378/paperinikintera.png" alt="PaperinikDB Logo" width="200">
 </p>
 
 A powerful PowerShell module that provides seamless integration with [DuckDB](https://duckdb.org/), the fast analytical database. PaperinikDB enables you to work with DuckDB databases directly from PowerShell, supporting both in-memory and file-based databases with full SQL capabilities.
