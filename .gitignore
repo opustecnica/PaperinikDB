@@ -1,0 +1,31 @@
+# Exclude .github directory
+.github/
+
+# Exclude tests directory
+# tests/
+
+# Exclude everything inside lib directory
+lib/
+
+# Standard PowerShell module exclusions
+*.log
+*.tmp
+*.bak
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# PowerShell specific
+*.ps1xml
+*.psd1.backup
+*.psm1.backup
+
+# Temporary files
+temp/
+*.tmp
+*.temp
