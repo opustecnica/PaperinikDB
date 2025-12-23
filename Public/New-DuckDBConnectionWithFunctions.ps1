@@ -29,9 +29,10 @@ function Out-DuckData {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.1
-        DATE: 2025-12-23T15:58-05:00
+        VERSION: 0.9.2
+        DATE: 2025-12-23T17:57-05:00
         RELEASES:
+0.9.1 - Updated on 2025-12-23T17:57-05:00
         0.9.0 - Initial release on 2025-12-23
 
     .LINK
@@ -54,7 +55,7 @@ function Out-DuckData {
         } elseif ($Version) {
             $HelpContent = Get-Help -Name $MyInvocation.MyCommand -Full | Out-String
             $Notes = [regex]::Match($HelpContent, '(?s)(?<=NOTES\s*).*?(?=(RELATED\sLINKS|--+))').Value -split "`n" |
-               ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
+                ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
             Write-Output ($MyInvocation.InvocationName + "`n") $Notes "`n"
             $Return = $true
         } else {
@@ -74,17 +75,17 @@ function Out-DuckData {
         while ($reader.read()) {
             # Create a hashtable for the current row
             $rowObject = [Ordered]@{}
-            For ($columnIndex = 0; $columnIndex -lt $reader.FieldCount; $columnIndex++ ) {
+            for ($columnIndex = 0; $columnIndex -lt $reader.FieldCount; $columnIndex++ ) {
                 # Add field name and value as key-value pair
                 $rowObject[$reader.GetName($columnIndex)] = $reader.GetValue($columnIndex)
             }
 
-        # Convert the hashtable to a custom object and add it to the array
-        [PSCustomObject]$rowObject
+            # Convert the hashtable to a custom object and add it to the array
+            [PSCustomObject]$rowObject
+        }
     }
-}
 
-end {}
+    end {}
 }
 
 function New-DuckDBConnection {
@@ -178,16 +179,17 @@ function New-DuckDBConnection {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.1
-        DATE: 2025-12-23T15:58-05:00
+        VERSION: 0.9.2
+        DATE: 2025-12-23T17:57-05:00
         RELEASES:
+0.9.1 - Updated on 2025-12-23T17:57-05:00
         0.9.0 - Initial release on 2025-12-23
         Requires DuckDB.NET.Data.dll (net8.0 build) for UDF support via CreateFunction().
     #>
 
     [CmdletBinding()]
     param (
-        [string]$Path = ":memory:",
+        [string]$Path = ':memory:',
 
         [ValidateSet('READ_WRITE', 'READ_ONLY')]
         [string]$AccessMode,
@@ -218,7 +220,7 @@ function New-DuckDBConnection {
         } elseif ($Version) {
             $HelpContent = Get-Help -Name $MyInvocation.MyCommand -Full | Out-String
             $Notes = [regex]::Match($HelpContent, '(?s)(?<=NOTES\s*).*?(?=(RELATED\sLINKS|--+))').Value -split "`n" |
-               ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
+                ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
             Write-Output ($MyInvocation.InvocationName + "`n") $Notes "`n"
             $Return = $true
         } else {
@@ -265,7 +267,7 @@ function New-DuckDBConnection {
 
         # Handle shared cache for in-memory databases
         if ($SharedCache -and $Path -eq ':memory:') {
-            $connectionStringParts += "cache=shared"
+            $connectionStringParts += 'cache=shared'
         }
 
         # Add additional options
@@ -338,8 +340,8 @@ function Add-DuckDBSqlMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.1
-        DATE: 2025-12-23
+        VERSION: 0.9.2
+        DATE: 2025-12-23T17:57-05:00
         RELEASES:
         0.9.1 - Initial release on 2025-12-23
     #>
@@ -396,8 +398,8 @@ function Add-DuckDBCloseDBMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.1
-        DATE: 2025-12-23
+        VERSION: 0.9.2
+        DATE: 2025-12-23T17:57-05:00
         RELEASES:
         0.9.1 - Initial release on 2025-12-23
     #>
@@ -558,14 +560,12 @@ function Add-DuckDBCreateFunctionMethod {
         if (Test-Path $scalarDllPath) {
             try {
                 Add-Type -Path $scalarDllPath -ErrorAction Stop
-                Write-Verbose "ScalarFunctionWrapper loaded from DLL"
-            }
-            catch {
+                Write-Verbose 'ScalarFunctionWrapper loaded from DLL'
+            } catch {
                 Write-Verbose "Could not load ScalarFunctionWrapper DLL, will compile: $_"
                 $scalarDllPath = $null
             }
-        }
-        else {
+        } else {
             $scalarDllPath = $null
         }
 
@@ -586,7 +586,7 @@ function Add-DuckDBCreateFunctionMethod {
 
                 try {
                     Add-Type -TypeDefinition $ScalarFunctionWrapperCode -ReferencedAssemblies $referencedAssemblies -IgnoreWarnings -ErrorAction Stop
-                    Write-Verbose "ScalarFunctionWrapper compiled successfully"
+                    Write-Verbose 'ScalarFunctionWrapper compiled successfully'
                 } catch {
                     Write-Warning "Could not compile ScalarFunctionWrapper: $_"
                 }
@@ -807,14 +807,12 @@ function Add-DuckDBCreateTableFunctionMethod {
         if (Test-Path $tableDllPath) {
             try {
                 Add-Type -Path $tableDllPath -ErrorAction Stop
-                Write-Verbose "TableFunctionWrapper loaded from DLL"
-            }
-            catch {
+                Write-Verbose 'TableFunctionWrapper loaded from DLL'
+            } catch {
                 Write-Verbose "Could not load TableFunctionWrapper DLL, will compile: $_"
                 $tableDllPath = $null
             }
-        }
-        else {
+        } else {
             $tableDllPath = $null
         }
         
@@ -837,7 +835,7 @@ function Add-DuckDBCreateTableFunctionMethod {
                 
                 try {
                     Add-Type -TypeDefinition $TableFunctionWrapperCode -ReferencedAssemblies $referencedAssemblies -IgnoreWarnings -ErrorAction Stop
-                    Write-Verbose "TableFunctionWrapper compiled successfully"
+                    Write-Verbose 'TableFunctionWrapper compiled successfully'
                 } catch {
                     Write-Warning "Could not compile TableFunctionWrapper: $_"
                 }
@@ -895,12 +893,11 @@ function Add-DuckDBCreateTableFunctionMethod {
             } | Select-Object -First 1
 
             if (-not $regMethod) {
-                throw "No RegisterTableFunction overload found for 0 parameters"
+                throw 'No RegisterTableFunction overload found for 0 parameters'
             }
 
             $regMethod.Invoke($this, @($Name, $bindDelegate, $mapDelegate))
-        }
-        else {
+        } else {
             # With input parameters - use Func<IReadOnlyList<IDuckDBValueReader>, TableFunction>
             $bindMethod = $wrapper.GetType().GetMethod('BindWithParams')
             $readerListType = [System.Collections.Generic.IReadOnlyList[DuckDB.NET.Native.IDuckDBValueReader]]
@@ -982,10 +979,46 @@ function Add-DuckDBRemoveFunctionMethod {
     }
 }
 
+function Add-DuckDBGetAssemblyVersionsMethod {
+    <#
+    .SYNOPSIS
+    Retrieves the versions of the DuckDB.NET assemblies loaded by the module.
+
+    .DESCRIPTION
+    The GetAssemblyVersions method returns the versions of the DuckDB.NET assemblies
+    (DuckDB.NET.Data.dll and DuckDB.NET.Bindings.dll) that are loaded in the current
+    PowerShell session. This is useful for verifying which version of DuckDB.NET is
+    being used and for troubleshooting compatibility issues.
+
+    .OUTPUTS
+    PSCustomObject[]
+    An array of custom objects with Assembly and Version properties.
+
+    .EXAMPLE
+    PS> $conn.GetAssemblyVersions()
+
+    Assembly                Version
+    ---------                -------
+    C:\path\to\DuckDB.NET.Data.dll    1.0.2.0
+    C:\path\to\DuckDB.NET.Bindings.dll 1.0.2.0
+
+    Returns the versions of the loaded DuckDB.NET assemblies.
+
+    .NOTES
+    This method inspects the assemblies loaded from the module's lib directory.
+    #>
+
+    Update-TypeData -TypeName 'DuckDB.NET.Data.DuckDBConnection' -MemberType ScriptMethod -MemberName GetAssemblyVersions -Force -Value {
+        Get-ChildItem -File -Filter 'DuckDB.NET.*' -Path (Get-Module PaperinikDB | Select-Object @{ Name = 'LibPath' ; Expression = { Join-Path (Split-Path $_.Path) 'lib' } }).LibPath | ForEach-Object { [pscustomobject]@{Assembly = ($_.FullName); Version = ([Reflection.Assembly]::LoadFile("$($_.FullName)").GetName().Version) } }
+    }
+}
+
 # Initialize the script methods on the DuckDBConnection type
 Add-DuckDBSqlMethod
 Add-DuckDBCloseDBMethod
 Add-DuckDBCreateFunctionMethod
 Add-DuckDBCreateTableFunctionMethod
 Add-DuckDBRemoveFunctionMethod
+Add-DuckDBGetAssemblyVersionsMethod
+
 

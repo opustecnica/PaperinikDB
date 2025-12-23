@@ -50,7 +50,7 @@ $net6Path = Join-Path $libPath 'net6'
 $net8Path = Join-Path $libPath 'net8'
 $tempPath = Join-Path $libPath 'temp'
 
-Write-Host "=== DuckDB.NET Assembly Upgrade Tool ===" -ForegroundColor Cyan
+Write-Host '=== DuckDB.NET Assembly Upgrade Tool ===' -ForegroundColor Cyan
 Write-Host "Library path: $libPath"
 
 #region Helper Functions
@@ -82,8 +82,7 @@ function Get-LatestNuGetVersion {
         
         Write-Host "  Latest stable version: $latestVersion" -ForegroundColor Green
         return $latestVersion
-    }
-    catch {
+    } catch {
         Write-Warning "Failed to check NuGet for $PackageId : $_"
         return $null
     }
@@ -138,7 +137,7 @@ $dataVersion = Get-LatestNuGetVersion -PackageId 'DuckDB.NET.Data.Full'
 $bindingsVersion = Get-LatestNuGetVersion -PackageId 'DuckDB.NET.Bindings.Full'
 
 if (-not $dataVersion -or -not $bindingsVersion) {
-    throw "Failed to determine latest versions. Check your internet connection."
+    throw 'Failed to determine latest versions. Check your internet connection.'
 }
 
 Write-Host "`nDownloading packages..." -ForegroundColor Yellow
@@ -146,7 +145,7 @@ Write-Host "`nDownloading packages..." -ForegroundColor Yellow
 $dataPath = Get-NuGetPackage -PackageId 'DuckDB.NET.Data.Full' -Version $dataVersion -OutputPath $tempPath
 $bindingsPath = Get-NuGetPackage -PackageId 'DuckDB.NET.Bindings.Full' -Version $bindingsVersion -OutputPath $tempPath
 
-Write-Host "  Downloaded successfully!" -ForegroundColor Green
+Write-Host '  Downloaded successfully!' -ForegroundColor Green
 
 #endregion
 
@@ -158,7 +157,7 @@ Write-Host "`nInstalling assemblies..." -ForegroundColor Yellow
 $nativePattern = Join-Path $bindingsPath 'runtimes\win-x64\native\duckdb.dll'
 if (Test-Path $nativePattern) {
     Copy-Item $nativePattern $corePath -Force
-    Write-Host "  Installed: duckdb.dll -> lib/core"
+    Write-Host '  Installed: duckdb.dll -> lib/core'
 }
 
 # Install .NET 6.0 assemblies
@@ -167,11 +166,11 @@ $net6BindingsDll = Join-Path $bindingsPath 'lib\net6.0\DuckDB.NET.Bindings.dll'
 
 if (Test-Path $net6DataDll) {
     Copy-Item $net6DataDll $net6Path -Force
-    Write-Host "  Installed: DuckDB.NET.Data.dll -> lib/net6"
+    Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net6'
 }
 if (Test-Path $net6BindingsDll) {
     Copy-Item $net6BindingsDll $net6Path -Force
-    Write-Host "  Installed: DuckDB.NET.Bindings.dll -> lib/net6"
+    Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net6'
 }
 
 # Install .NET 8.0 assemblies
@@ -180,11 +179,11 @@ $net8BindingsDll = Join-Path $bindingsPath 'lib\net8.0\DuckDB.NET.Bindings.dll'
 
 if (Test-Path $net8DataDll) {
     Copy-Item $net8DataDll $net8Path -Force
-    Write-Host "  Installed: DuckDB.NET.Data.dll -> lib/net8"
+    Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net8'
 }
 if (Test-Path $net8BindingsDll) {
     Copy-Item $net8BindingsDll $net8Path -Force
-    Write-Host "  Installed: DuckDB.NET.Bindings.dll -> lib/net8"
+    Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net8'
 }
 
 # Also copy to lib root for backward compatibility (may fail if files are locked)
@@ -192,10 +191,9 @@ try {
     Copy-Item (Join-Path $net8Path 'DuckDB.NET.Data.dll') $libPath -Force -ErrorAction Stop
     Copy-Item (Join-Path $net8Path 'DuckDB.NET.Bindings.dll') $libPath -Force -ErrorAction Stop
     Copy-Item (Join-Path $corePath 'duckdb.dll') $libPath -Force -ErrorAction Stop
-    Write-Host "  Installed: Backward-compatible copies -> lib/"
-}
-catch {
-    Write-Warning "Could not update lib/ root (files may be locked). Run in a fresh PowerShell session."
+    Write-Host '  Installed: Backward-compatible copies -> lib/'
+} catch {
+    Write-Warning 'Could not update lib/ root (files may be locked). Run in a fresh PowerShell session.'
 }
 
 #endregion
@@ -234,13 +232,12 @@ if (-not $SkipCompile) {
     $scalarDllPath = Join-Path $net8Path 'PaperinikDB.ScalarFunctionWrapper.dll'
     try {
         Add-Type -TypeDefinition $ScalarFunctionWrapperCode `
-                 -ReferencedAssemblies $referencedAssemblies `
-                 -OutputAssembly $scalarDllPath `
-                 -IgnoreWarnings `
-                 -ErrorAction Stop
-        Write-Host "  Compiled: PaperinikDB.ScalarFunctionWrapper.dll -> lib/net8" -ForegroundColor Green
-    }
-    catch {
+            -ReferencedAssemblies $referencedAssemblies `
+            -OutputAssembly $scalarDllPath `
+            -IgnoreWarnings `
+            -ErrorAction Stop
+        Write-Host '  Compiled: PaperinikDB.ScalarFunctionWrapper.dll -> lib/net8' -ForegroundColor Green
+    } catch {
         Write-Warning "Failed to compile ScalarFunctionWrapper: $_"
     }
     
@@ -248,13 +245,12 @@ if (-not $SkipCompile) {
     $tableDllPath = Join-Path $net8Path 'PaperinikDB.TableFunctionWrapper.dll'
     try {
         Add-Type -TypeDefinition $TableFunctionWrapperCode `
-                 -ReferencedAssemblies $referencedAssemblies `
-                 -OutputAssembly $tableDllPath `
-                 -IgnoreWarnings `
-                 -ErrorAction Stop
-        Write-Host "  Compiled: PaperinikDB.TableFunctionWrapper.dll -> lib/net8" -ForegroundColor Green
-    }
-    catch {
+            -ReferencedAssemblies $referencedAssemblies `
+            -OutputAssembly $tableDllPath `
+            -IgnoreWarnings `
+            -ErrorAction Stop
+        Write-Host '  Compiled: PaperinikDB.TableFunctionWrapper.dll -> lib/net8' -ForegroundColor Green
+    } catch {
         Write-Warning "Failed to compile TableFunctionWrapper: $_"
     }
 }
@@ -265,24 +261,24 @@ if (-not $SkipCompile) {
 
 Write-Host "`nCleaning up..." -ForegroundColor Yellow
 Remove-Item $tempPath -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host "  Removed temporary files"
+Write-Host '  Removed temporary files'
 
 #endregion
 
 #region Summary
 
 Write-Host "`n=== Upgrade Complete! ===" -ForegroundColor Green
-Write-Host ""
-Write-Host "Installed versions:" -ForegroundColor Yellow
+Write-Host ''
+Write-Host 'Installed versions:' -ForegroundColor Yellow
 Write-Host "  DuckDB.NET.Data: $dataVersion"
 Write-Host "  DuckDB.NET.Bindings: $bindingsVersion"
-Write-Host ""
-Write-Host "Directory structure:" -ForegroundColor Yellow
-Write-Host "  lib/core  - Native DuckDB library"
-Write-Host "  lib/net6  - .NET 6.0 assemblies"
-Write-Host "  lib/net8  - .NET 8.0 assemblies + wrapper DLLs"
-Write-Host ""
-Write-Host "To verify, run in a new PowerShell session:" -ForegroundColor Yellow
+Write-Host ''
+Write-Host 'Directory structure:' -ForegroundColor Yellow
+Write-Host '  lib/core  - Native DuckDB library'
+Write-Host '  lib/net6  - .NET 6.0 assemblies'
+Write-Host '  lib/net8  - .NET 8.0 assemblies + wrapper DLLs'
+Write-Host ''
+Write-Host 'To verify, run in a new PowerShell session:' -ForegroundColor Yellow
 Write-Host '  Import-Module PaperinikDB -Force'
 Write-Host '  $conn = New-DuckDBConnection'
 Write-Host '  $conn.CreateFunction("test", { param($x) $x * 2 }, @([int]), [int])'

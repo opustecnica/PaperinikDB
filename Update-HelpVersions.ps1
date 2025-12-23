@@ -1,3 +1,5 @@
+# [ ] TODO: Add option for downloading a specific version.
+
 [CmdletBinding()]
 param(
     [switch]$Force
@@ -41,7 +43,7 @@ Write-Verbose "New version from psd1: $newVersion"
 
 # Get current date using the API as per instructions
 try {
-    $Url = "http://worldclockapi.com/api/json/est/now"
+    $Url = 'http://worldclockapi.com/api/json/est/now'
     $Response = Invoke-RestMethod -Uri $Url -Method Get
     $CurrentDate = $Response.currentDateTime
 } catch {

@@ -6,7 +6,7 @@
     RootModule         = 'PaperinikDB.psm1'
 
     # Version number of this module.
-    ModuleVersion      = '0.9.1'
+    ModuleVersion      = '0.9.2'
 
     # ID used to uniquely identify this module
     GUID               = '4a07d8a1-0fa8-49b5-a716-ef8c38992822'
@@ -42,21 +42,21 @@
         # https://connect.microsoft.com/PowerShell/feedback/details/421837
         PSData = @{
             # The primary categorization of this module (from the TechNet Gallery tech tree).
-            Category = "PowerShell DuckDB SQL Data"
+            Category     = 'PowerShell DuckDB SQL Data'
 
             # Keyword tags to help users find this module via navigations and search.
-            Tags     = @("PowerShell","DuckDB", "SQL", "Data", "Analysis")
+            Tags         = @('PowerShell', 'DuckDB', 'SQL', 'Data', 'Analysis')
 
             # The web address of an icon which can be used in galleries to represent this module
             #IconUri = "http://pesterbdd.com/images/Pester.png"
-            IconUri    = 'https://github.com/opustecnica/PaperinikDB/blob/2e3b209ac64e4c8fdda70c27a4411c3b97b82378/paperinikintera.png'
+            IconUri      = 'https://github.com/opustecnica/PaperinikDB/blob/2e3b209ac64e4c8fdda70c27a4411c3b97b82378/paperinikintera.png'
 
 
             # The web address of this module's project or support homepage.
-            ProjectUri   = "https://github.com/OpusTecnica/PaperinikDB"
+            ProjectUri   = 'https://github.com/OpusTecnica/PaperinikDB'
 
             # The web address of this module's license. Points to a page that's embeddable and linkable.
-            LicenseUri   = "https://github.com/OpusTecnica/PaperinikDB/LICENSE"
+            LicenseUri   = 'https://github.com/OpusTecnica/PaperinikDB/LICENSE'
 
             # Release notes for this particular version of the module
             #ReleaseNotes = $True

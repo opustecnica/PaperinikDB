@@ -67,10 +67,7 @@ process {
             }
         }
     } else {
-        Write-Warning "Target directory already exists: $targetPath"
-        if (-not $PSCmdlet.ShouldProcess($targetPath, 'Overwrite existing module files')) {
-            return
-        }
+        Write-Verbose "Target directory already exists: $targetPath"
     }
 
     # Copy the module files
