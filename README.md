@@ -9,7 +9,7 @@
 
 A powerful PowerShell module that provides seamless integration with [DuckDB](https://duckdb.org/), the fast analytical database. PaperinikDB enables you to work with DuckDB databases directly from PowerShell, supporting both in-memory and file-based databases with full SQL capabilities.
 
-## ✨ Features
+## Features
 
 - **Full DuckDB Integration**: Access all DuckDB features through PowerShell
 - **User-Defined Functions**: Create custom scalar and table-valued functions in PowerShell
@@ -18,7 +18,7 @@ A powerful PowerShell module that provides seamless integration with [DuckDB](ht
 - **PowerShell Pipeline**: Native integration with PowerShell's object pipeline
 - **Comprehensive Testing**: Full test suite ensuring reliability
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Installation
 
@@ -57,7 +57,7 @@ $users | Format-Table
 $conn.CloseDB()
 ```
 
-## 📚 API Reference
+## API Reference
 
 ### New-DuckDBConnection
 
@@ -224,13 +224,13 @@ $conn = New-DuckDBConnection -Path "my_database" -MotherDuckToken $env:MOTHERDUC
 $data = $conn.sql("SELECT * FROM my_table")
 ```
 
-## 📋 Requirements
+## Requirements
 
 - **PowerShell**: 5.1 or higher (7.x recommended)
 - **.NET**: .NET 6.0 or .NET 8.0
 - **DuckDB**: Automatically included (DuckDB.NET.Data.dll)
 
-## 🧪 Testing
+## Testing
 
 Run the comprehensive test suite:
 
@@ -240,7 +240,7 @@ Import-Module PaperinikDB -Force
 .\tests\test_comprehensive.ps1
 ```
 
-## 🤝 Contributing
+## Contributing
 
 We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details.
 
@@ -250,11 +250,11 @@ We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) f
 4. Add tests if applicable
 5. Submit a pull request
 
-## 📄 License
+## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🙏 Acknowledgments
+## Acknowledgments
 
 - [DuckDB](https://duckdb.org/) - The fast analytical database
 - [DuckDB.NET](https://github.com/Giorgi/DuckDB.NET) - .NET bindings for DuckDB
@@ -262,7 +262,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [PSDuckDB](https://github.com/dfinke/PSDuckDB) - Original PowerShell DuckDB integration
 - PowerShell Community for inspiration and best practices
 
-## 📞 Support
+## Support
 
 - **Issues**: [GitHub Issues](https://github.com/OpusTecnica/PaperinikDB/issues)
 - **Discussions**: [GitHub Discussions](https://github.com/OpusTecnica/PaperinikDB/discussions)
@@ -270,4 +270,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**PaperinikDB** - Bringing the power of DuckDB to PowerShell! 🦆⚡
+**PaperinikDB** - Bringing the power of DuckDB to PowerShell!
