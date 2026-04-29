@@ -6,7 +6,7 @@
     RootModule         = 'PaperinikDB.psm1'
 
     # Version number of this module.
-    ModuleVersion      = '0.9.2'
+    ModuleVersion      = '1.5.2'
 
     # ID used to uniquely identify this module
     GUID               = '4a07d8a1-0fa8-49b5-a716-ef8c38992822'
@@ -18,7 +18,7 @@
     CompanyName        = 'OpusTecnica'
 
     # Copyright statement for this module
-    Copyright          = '© 2025 All rights reserved.'
+    Copyright          = '© 2025-2026 All rights reserved.'
 
     # Description of the functionality provided by this module
     Description        = 'PaperinikDB is a PowerShell module that provides seamless integration with DuckDB.'

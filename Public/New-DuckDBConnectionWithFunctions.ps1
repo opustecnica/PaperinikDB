@@ -29,10 +29,11 @@ function Out-DuckData {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.2
-        DATE: 2025-12-23T17:57-05:00
+        VERSION: 1.5.2
+        DATE: 2026-04-29T13:47-04:00
         RELEASES:
-0.9.1 - Updated on 2025-12-23T17:57-05:00
+        1.5.2 - Updated on 2026-04-29T13:47-04:00
+        0.9.1 - Updated on 2025-12-23T17:57-05:00
         0.9.0 - Initial release on 2025-12-23
 
     .LINK
@@ -179,10 +180,11 @@ function New-DuckDBConnection {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.2
-        DATE: 2025-12-23T17:57-05:00
+        VERSION: 1.5.2
+        DATE: 2026-04-29T13:47-04:00
         RELEASES:
-0.9.1 - Updated on 2025-12-23T17:57-05:00
+        1.5.2 - Updated on 2026-04-29T13:47-04:00
+        0.9.1 - Updated on 2025-12-23T17:57-05:00
         0.9.0 - Initial release on 2025-12-23
         Requires DuckDB.NET.Data.dll (net8.0 build) for UDF support via CreateFunction().
     #>
@@ -340,9 +342,11 @@ function Add-DuckDBSqlMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.2
-        DATE: 2025-12-23T17:57-05:00
+        VERSION: 1.5.2
+        DATE: 2026-04-29T13:47-04:00
         RELEASES:
+        1.5.2 - Updated on 2026-04-29T13:47-04:00
+        0.9.2 - Updated on 2026-04-29T13:47-04:00
         0.9.1 - Initial release on 2025-12-23
     #>
 
@@ -398,9 +402,11 @@ function Add-DuckDBCloseDBMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 0.9.2
-        DATE: 2025-12-23T17:57-05:00
+        VERSION: 1.5.2
+        DATE: 2026-04-29T13:47-04:00
         RELEASES:
+        1.5.2 - Updated on 2026-04-29T13:47-04:00
+        0.9.2 - Updated on 2026-04-29T13:47-04:00
         0.9.1 - Initial release on 2025-12-23
     #>
 
@@ -535,7 +541,15 @@ function Add-DuckDBCreateFunctionMethod {
     "@)
 
     .NOTES
-    Requires DuckDB.NET.Data.dll net8.0 build (v1.4.0 or later) for UDF support.
+    AUTHOR: OpusTecnica - posh@opustecnica.com
+    VERSION: 1.5.2
+    DATE: 2026-04-29T13:47-04:00
+    RELEASES:
+    1.5.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.1 - Initial release on 2025-12-23
+
+    Requires DuckDB.NET.Data.dll => net8.0 build (v1.4.0 or later) for UDF support.
     The RegisterScalarFunction API is marked experimental in DuckDB.NET.
 
     Type Mapping:
@@ -648,12 +662,31 @@ function Add-DuckDBCreateFunctionMethod {
 
         # Invoke the closed generic method
         $methodParams = $closedMethod.GetParameters()
-        if ($methodParams.Count -eq 4) {
-            # Has the @params parameter (1-parameter version)
-            $closedMethod.Invoke($this, @($Name, $actionDelegate, $isPureFunction, $false))
-        } else {
-            $closedMethod.Invoke($this, @($Name, $actionDelegate, $isPureFunction))
+        
+        # Prepare arguments based on parameter types
+        $args = @($Name, $actionDelegate)
+        
+        for ($i = 2; $i -lt $methodParams.Count; $i++) {
+            $paramType = $methodParams[$i].ParameterType
+            if ($paramType.FullName -eq 'System.Boolean') {
+                if ($methodParams[$i].Name -eq 'isPureFunction') {
+                    $args += $isPureFunction
+                } else {
+                    $args += $false  # params or other boolean
+                }
+            } elseif ($paramType.FullName -eq 'DuckDB.NET.Data.ScalarFunctionOptions') {
+                $options = [Activator]::CreateInstance($paramType)
+                if ($options | Get-Member -Name 'IsPureFunction' -MemberType Property) {
+                    $options.IsPureFunction = $isPureFunction
+                }
+                $args += $options
+            } else {
+                # Unknown parameter type, try to pass default
+                $args += $null
+            }
         }
+        
+        $closedMethod.Invoke($this, $args)
 
         Write-Verbose "Registered scalar function '$Name' with $paramCount parameter(s)"
     }
@@ -782,6 +815,14 @@ function Add-DuckDBCreateTableFunctionMethod {
     PS> $conn.sql("SELECT name, memory_mb FROM get_processes() WHERE memory_mb > 100 ORDER BY memory_mb DESC")
 
     .NOTES
+    AUTHOR: OpusTecnica - posh@opustecnica.com
+    VERSION: 1.5.2
+    DATE: 2026-04-29T13:47-04:00
+    RELEASES:
+    1.5.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.1 - Initial release on 2025-12-23
+
     Requires DuckDB.NET.Data.dll net8.0 build (v1.4.0 or later) for table function support.
 
     Performance Note: The entire result set is materialized when the function is called.
@@ -964,6 +1005,14 @@ function Add-DuckDBRemoveFunctionMethod {
     PS> $conn.CloseDB()
 
     .NOTES
+    AUTHOR: OpusTecnica - posh@opustecnica.com
+    VERSION: 1.5.2
+    DATE: 2026-04-29T13:47-04:00
+    RELEASES:
+    1.5.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.1 - Initial release on 2025-12-23
+
     This method uses DROP FUNCTION IF EXISTS, so it won't error if the function doesn't exist.
     #>
 
@@ -1005,6 +1054,14 @@ function Add-DuckDBGetAssemblyVersionsMethod {
     Returns the versions of the loaded DuckDB.NET assemblies.
 
     .NOTES
+    AUTHOR: OpusTecnica - posh@opustecnica.com
+    VERSION: 1.5.2
+    DATE: 2026-04-29T13:47-04:00
+    RELEASES:
+    1.5.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.2 - Updated on 2026-04-29T13:47-04:00
+    0.9.1 - Initial release on 2025-12-23
+
     This method inspects the assemblies loaded from the module's lib directory.
     #>
 
@@ -1020,5 +1077,6 @@ Add-DuckDBCreateFunctionMethod
 Add-DuckDBCreateTableFunctionMethod
 Add-DuckDBRemoveFunctionMethod
 Add-DuckDBGetAssemblyVersionsMethod
+
 
 

@@ -5,7 +5,9 @@ $libPath = "$PSScriptRoot\lib"
 
 # Determine the best .NET runtime available
 $runtimeVersion = [System.Environment]::Version
-$targetFramework = if ($runtimeVersion.Major -ge 8) {
+$targetFramework = if ($runtimeVersion.Major -ge 10) {
+    'net10'
+} elseif ($runtimeVersion.Major -ge 8) {
     'net8'
 } elseif ($runtimeVersion.Major -ge 6) {
     'net6'
@@ -37,7 +39,7 @@ if ($targetFramework -and (Test-Path "$libPath\$targetFramework\DuckDB.NET.Data.
     # Fallback to root lib directory (backward compatibility)
     Add-Type -Path "$libPath\DuckDB.NET.Data.dll"
     Add-Type -Path "$libPath\DuckDB.NET.Bindings.dll"
-    Write-Verbose "Loaded DuckDB.NET assemblies from lib/"
+    Write-Verbose 'Loaded DuckDB.NET assemblies from lib/'
 }
 
 . $PSScriptRoot\Public\New-DuckDBConnectionWithFunctions.ps1

@@ -8,6 +8,7 @@ and DuckDB.NET.Bindings NuGet packages. It organizes assemblies into subdirector
 - lib/core     - Native DuckDB library (duckdb.dll)
 - lib/net6     - .NET 6.0 managed assemblies
 - lib/net8     - .NET 8.0 managed assemblies (required for UDF support)
+- lib/net10    - .NET 10.0 managed assemblies (required for UDF support)
 
 The script also compiles the C# wrapper classes (ScalarFunctionWrapper, TableFunctionWrapper)
 to DLLs for faster module loading.
@@ -48,6 +49,7 @@ $libPath = Join-Path $scriptPath 'lib'
 $corePath = Join-Path $libPath 'core'
 $net6Path = Join-Path $libPath 'net6'
 $net8Path = Join-Path $libPath 'net8'
+$net10Path = Join-Path $libPath 'net10'
 $tempPath = Join-Path $libPath 'temp'
 
 Write-Host '=== DuckDB.NET Assembly Upgrade Tool ===' -ForegroundColor Cyan
@@ -186,6 +188,19 @@ if (Test-Path $net8BindingsDll) {
     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net8'
 }
 
+# # Install .NET 10.0 assemblies
+# $net10DataDll = Join-Path $dataPath 'lib\net10.0\DuckDB.NET.Data.dll'
+# $net10BindingsDll = Join-Path $bindingsPath 'lib\net10.0\DuckDB.NET.Bindings.dll'
+
+# if (Test-Path $net10DataDll) {
+#     Copy-Item $net10DataDll $net10Path -Force
+#     Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net10'
+# }
+# if (Test-Path $net10BindingsDll) {
+#     Copy-Item $net10BindingsDll $net10Path -Force
+#     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net10'
+# }
+
 # Also copy to lib root for backward compatibility (may fail if files are locked)
 try {
     Copy-Item (Join-Path $net8Path 'DuckDB.NET.Data.dll') $libPath -Force -ErrorAction Stop
@@ -274,9 +289,10 @@ Write-Host "  DuckDB.NET.Data: $dataVersion"
 Write-Host "  DuckDB.NET.Bindings: $bindingsVersion"
 Write-Host ''
 Write-Host 'Directory structure:' -ForegroundColor Yellow
-Write-Host '  lib/core  - Native DuckDB library'
-Write-Host '  lib/net6  - .NET 6.0 assemblies'
-Write-Host '  lib/net8  - .NET 8.0 assemblies + wrapper DLLs'
+Write-Host '  lib/core   - Native DuckDB library'
+Write-Host '  lib/net6   - .NET 6.0 assemblies'
+Write-Host '  lib/net8   - .NET 8.0 assemblies + wrapper DLLs'
+Write-Host '  lib/net10  - .NET 10.0 assemblies + wrapper DLLs'
 Write-Host ''
 Write-Host 'To verify, run in a new PowerShell session:' -ForegroundColor Yellow
 Write-Host '  Import-Module PaperinikDB -Force'
