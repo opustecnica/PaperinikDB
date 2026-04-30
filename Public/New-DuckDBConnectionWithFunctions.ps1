@@ -569,7 +569,8 @@ function Add-DuckDBCreateFunctionMethod {
     # Check if the type is already loaded
     if (-not ([System.Management.Automation.PSTypeName]'PaperinikDB.ScalarFunctionWrapper').Type) {
         # Try to load from pre-compiled DLL first
-        $scalarDllPath = Join-Path $PSScriptRoot '..\lib\net8\PaperinikDB.ScalarFunctionWrapper.dll'
+        $fwDir = if ($script:targetFramework) { $script:targetFramework } else { 'net8' }
+        $scalarDllPath = Join-Path $PSScriptRoot "..\lib\$fwDir\PaperinikDB.ScalarFunctionWrapper.dll"
 
         if (Test-Path $scalarDllPath) {
             try {
@@ -843,7 +844,8 @@ function Add-DuckDBCreateTableFunctionMethod {
     # Load or compile TableFunctionWrapper
     if (-not ([System.Management.Automation.PSTypeName]'PaperinikDB.TableFunctionWrapper').Type) {
         # Try to load from pre-compiled DLL first
-        $tableDllPath = Join-Path $PSScriptRoot '..\lib\net8\PaperinikDB.TableFunctionWrapper.dll'
+        $fwDir = if ($script:targetFramework) { $script:targetFramework } else { 'net8' }
+        $tableDllPath = Join-Path $PSScriptRoot "..\lib\$fwDir\PaperinikDB.TableFunctionWrapper.dll"
         
         if (Test-Path $tableDllPath) {
             try {

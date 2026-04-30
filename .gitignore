@@ -29,3 +29,6 @@ Thumbs.db
 temp/
 *.tmp
 *.temp
+
+# Others
+Update-HelpVersions.ps1

@@ -122,7 +122,7 @@ function Get-NuGetPackage {
 
 Write-Host "`nCreating directory structure..." -ForegroundColor Yellow
 
-foreach ($dir in @($corePath, $net6Path, $net8Path, $tempPath)) {
+foreach ($dir in @($corePath, $net6Path, $net8Path, $net10Path, $tempPath)) {
     if (-not (Test-Path $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
         Write-Host "  Created: $dir"
@@ -188,18 +188,18 @@ if (Test-Path $net8BindingsDll) {
     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net8'
 }
 
-# # Install .NET 10.0 assemblies
-# $net10DataDll = Join-Path $dataPath 'lib\net10.0\DuckDB.NET.Data.dll'
-# $net10BindingsDll = Join-Path $bindingsPath 'lib\net10.0\DuckDB.NET.Bindings.dll'
+# Install .NET 10.0 assemblies
+$net10DataDll = Join-Path $dataPath 'lib\net10.0\DuckDB.NET.Data.dll'
+$net10BindingsDll = Join-Path $bindingsPath 'lib\net10.0\DuckDB.NET.Bindings.dll'
 
-# if (Test-Path $net10DataDll) {
-#     Copy-Item $net10DataDll $net10Path -Force
-#     Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net10'
-# }
-# if (Test-Path $net10BindingsDll) {
-#     Copy-Item $net10BindingsDll $net10Path -Force
-#     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net10'
-# }
+if (Test-Path $net10DataDll) {
+    Copy-Item $net10DataDll $net10Path -Force
+    Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net10'
+}
+if (Test-Path $net10BindingsDll) {
+    Copy-Item $net10BindingsDll $net10Path -Force
+    Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net10'
+}
 
 # Also copy to lib root for backward compatibility (may fail if files are locked)
 try {
@@ -215,58 +215,134 @@ try {
 
 #region Compile Wrapper DLLs
 
+$compiledFramework = $null
+
 if (-not $SkipCompile) {
-    Write-Host "`nCompiling wrapper DLLs..." -ForegroundColor Yellow
-    
-    # We need to compile the wrappers for net8 (which has UDF support)
-    # Load the assemblies first
-    Add-Type -Path (Join-Path $net8Path 'DuckDB.NET.Data.dll')
-    Add-Type -Path (Join-Path $net8Path 'DuckDB.NET.Bindings.dll')
-    
-    # Load wrapper source code from .cs files
-    $csPath = Join-Path $scriptPath 'cs'
-    $ScalarFunctionWrapperCode = Get-Content -Path (Join-Path $csPath 'ScalarFunctionWrapper.cs') -Raw
-    $TableFunctionWrapperCode = Get-Content -Path (Join-Path $csPath 'TableFunctionWrapper.cs') -Raw
-    
-    # Get referenced assemblies
-    $duckDbDataAssembly = [DuckDB.NET.Data.DuckDBConnection].Assembly
-    $duckDbBindingsAssembly = [DuckDB.NET.Native.NativeMethods].Assembly
-    
-    $referencedAssemblies = @(
-        [System.Management.Automation.PSObject].Assembly.Location,
-        [System.Object].Assembly.Location,
-        [System.Collections.Generic.List[object]].Assembly.Location,
-        [System.Collections.Generic.IList[object]].Assembly.Location,
-        [System.Runtime.CompilerServices.DynamicAttribute].Assembly.Location,
-        [Microsoft.CSharp.RuntimeBinder.Binder].Assembly.Location,
-        $duckDbDataAssembly.Location,
-        $duckDbBindingsAssembly.Location
-    ) | Select-Object -Unique
-    
-    # Compile ScalarFunctionWrapper
-    $scalarDllPath = Join-Path $net8Path 'PaperinikDB.ScalarFunctionWrapper.dll'
-    try {
-        Add-Type -TypeDefinition $ScalarFunctionWrapperCode `
-            -ReferencedAssemblies $referencedAssemblies `
-            -OutputAssembly $scalarDllPath `
-            -IgnoreWarnings `
-            -ErrorAction Stop
-        Write-Host '  Compiled: PaperinikDB.ScalarFunctionWrapper.dll -> lib/net8' -ForegroundColor Green
-    } catch {
-        Write-Warning "Failed to compile ScalarFunctionWrapper: $_"
+    Write-Host "`nDetecting available .NET runtimes for compilation..." -ForegroundColor Yellow
+
+    # Map framework folder names to their .NET major version numbers
+    $frameworkVersionMap = [ordered]@{
+        'net6'  = 6
+        'net8'  = 8
+        'net10' = 10
     }
-    
-    # Compile TableFunctionWrapper
-    $tableDllPath = Join-Path $net8Path 'PaperinikDB.TableFunctionWrapper.dll'
-    try {
-        Add-Type -TypeDefinition $TableFunctionWrapperCode `
-            -ReferencedAssemblies $referencedAssemblies `
-            -OutputAssembly $tableDllPath `
-            -IgnoreWarnings `
-            -ErrorAction Stop
-        Write-Host '  Compiled: PaperinikDB.TableFunctionWrapper.dll -> lib/net8' -ForegroundColor Green
-    } catch {
-        Write-Warning "Failed to compile TableFunctionWrapper: $_"
+
+    # Find which lib/netX directories contain downloaded DuckDB assemblies
+    $availableFrameworks = [ordered]@{}
+    foreach ($fw in $frameworkVersionMap.Keys) {
+        $fwPath = Join-Path $libPath $fw
+        if (Test-Path (Join-Path $fwPath 'DuckDB.NET.Data.dll')) {
+            $availableFrameworks[$fw] = $fwPath
+            Write-Host "  Found assemblies: lib/$fw" -ForegroundColor Gray
+        }
+    }
+
+    if ($availableFrameworks.Count -eq 0) {
+        Write-Warning 'No DuckDB assemblies found in lib/net* directories. Skipping compilation.'
+    } else {
+        # Only frameworks whose major version <= current PS .NET runtime can be loaded by Add-Type
+        $currentRuntimeMajor = [System.Environment]::Version.Major
+        Write-Host "  Current PowerShell .NET runtime: $currentRuntimeMajor" -ForegroundColor Gray
+
+        $viableTargets = [ordered]@{}
+        foreach ($fw in $availableFrameworks.Keys) {
+            if ($frameworkVersionMap[$fw] -le $currentRuntimeMajor) {
+                $viableTargets[$fw] = $availableFrameworks[$fw]
+            }
+        }
+
+        if ($viableTargets.Count -eq 0) {
+            Write-Warning "No downloaded assemblies are compatible with the current .NET $currentRuntimeMajor runtime. Skipping compilation."
+        } else {
+            # Choose compilation target
+            $orderedKeys = @($viableTargets.Keys)
+            $chosenFramework = $null
+            $chosenPath = $null
+
+            if ($viableTargets.Count -eq 1) {
+                $chosenFramework = $orderedKeys[0]
+                $chosenPath = $viableTargets[$chosenFramework]
+                Write-Host "  Using runtime: $chosenFramework" -ForegroundColor Green
+            } else {
+                Write-Host ''
+                Write-Host 'Multiple .NET runtimes are available for compilation:' -ForegroundColor Cyan
+                for ($i = 0; $i -lt $orderedKeys.Count; $i++) {
+                    Write-Host "  [$($i + 1)] $($orderedKeys[$i])" -ForegroundColor White
+                }
+
+                $choice = 0
+                do {
+                    $userInput = Read-Host "Choose a runtime to compile wrapper DLLs for (1-$($viableTargets.Count))"
+                    if ([int]::TryParse($userInput, [ref]$choice)) {
+                        if ($choice -lt 1 -or $choice -gt $viableTargets.Count) {
+                            Write-Host "  Please enter a number between 1 and $($viableTargets.Count)" -ForegroundColor Yellow
+                            $choice = 0
+                        }
+                    } else {
+                        Write-Host '  Please enter a valid number' -ForegroundColor Yellow
+                        $choice = 0
+                    }
+                } while ($choice -lt 1)
+
+                $chosenFramework = $orderedKeys[$choice - 1]
+                $chosenPath = $viableTargets[$chosenFramework]
+                Write-Host "  Selected: $chosenFramework" -ForegroundColor Green
+            }
+
+            Write-Host "`nCompiling wrapper DLLs for $chosenFramework..." -ForegroundColor Yellow
+
+            # Load the assemblies for the chosen framework
+            Add-Type -Path (Join-Path $chosenPath 'DuckDB.NET.Data.dll')
+            Add-Type -Path (Join-Path $chosenPath 'DuckDB.NET.Bindings.dll')
+
+            # Load wrapper source code from .cs files
+            $csPath = Join-Path $scriptPath 'cs'
+            $ScalarFunctionWrapperCode = Get-Content -Path (Join-Path $csPath 'ScalarFunctionWrapper.cs') -Raw
+            $TableFunctionWrapperCode = Get-Content -Path (Join-Path $csPath 'TableFunctionWrapper.cs') -Raw
+
+            # Get referenced assemblies
+            $duckDbDataAssembly = [DuckDB.NET.Data.DuckDBConnection].Assembly
+            $duckDbBindingsAssembly = [DuckDB.NET.Native.NativeMethods].Assembly
+
+            $referencedAssemblies = @(
+                [System.Management.Automation.PSObject].Assembly.Location,
+                [System.Object].Assembly.Location,
+                [System.Collections.Generic.List[object]].Assembly.Location,
+                [System.Collections.Generic.IList[object]].Assembly.Location,
+                [System.Runtime.CompilerServices.DynamicAttribute].Assembly.Location,
+                [Microsoft.CSharp.RuntimeBinder.Binder].Assembly.Location,
+                $duckDbDataAssembly.Location,
+                $duckDbBindingsAssembly.Location
+            ) | Select-Object -Unique
+
+            # Compile ScalarFunctionWrapper
+            $scalarDllPath = Join-Path $chosenPath 'PaperinikDB.ScalarFunctionWrapper.dll'
+            try {
+                Add-Type -TypeDefinition $ScalarFunctionWrapperCode `
+                    -ReferencedAssemblies $referencedAssemblies `
+                    -OutputAssembly $scalarDllPath `
+                    -IgnoreWarnings `
+                    -ErrorAction Stop
+                Write-Host "  Compiled: PaperinikDB.ScalarFunctionWrapper.dll -> lib/$chosenFramework" -ForegroundColor Green
+            } catch {
+                Write-Warning "Failed to compile ScalarFunctionWrapper: $_"
+            }
+
+            # Compile TableFunctionWrapper
+            $tableDllPath = Join-Path $chosenPath 'PaperinikDB.TableFunctionWrapper.dll'
+            try {
+                Add-Type -TypeDefinition $TableFunctionWrapperCode `
+                    -ReferencedAssemblies $referencedAssemblies `
+                    -OutputAssembly $tableDllPath `
+                    -IgnoreWarnings `
+                    -ErrorAction Stop
+                Write-Host "  Compiled: PaperinikDB.TableFunctionWrapper.dll -> lib/$chosenFramework" -ForegroundColor Green
+            } catch {
+                Write-Warning "Failed to compile TableFunctionWrapper: $_"
+            }
+
+            $compiledFramework = $chosenFramework
+        }
     }
 }
 
@@ -291,8 +367,11 @@ Write-Host ''
 Write-Host 'Directory structure:' -ForegroundColor Yellow
 Write-Host '  lib/core   - Native DuckDB library'
 Write-Host '  lib/net6   - .NET 6.0 assemblies'
-Write-Host '  lib/net8   - .NET 8.0 assemblies + wrapper DLLs'
-Write-Host '  lib/net10  - .NET 10.0 assemblies + wrapper DLLs'
+Write-Host '  lib/net8   - .NET 8.0 assemblies'
+Write-Host '  lib/net10  - .NET 10.0 assemblies'
+if ($compiledFramework) {
+    Write-Host "  Wrapper DLLs compiled to: lib/$compiledFramework" -ForegroundColor Green
+}
 Write-Host ''
 Write-Host 'To verify, run in a new PowerShell session:' -ForegroundColor Yellow
 Write-Host '  Import-Module PaperinikDB -Force'

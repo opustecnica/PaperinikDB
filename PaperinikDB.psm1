@@ -3,18 +3,15 @@
 
 $libPath = "$PSScriptRoot\lib"
 
-# Determine the best .NET runtime available
-$runtimeVersion = [System.Environment]::Version
-$targetFramework = if ($runtimeVersion.Major -ge 10) {
-    'net10'
-} elseif ($runtimeVersion.Major -ge 8) {
-    'net8'
-} elseif ($runtimeVersion.Major -ge 6) {
-    'net6'
-} else {
-    # Fallback to root lib (backward compatibility)
-    $null
-}
+# Determine the best available .NET framework library to load
+$runtimeMajor = [System.Environment]::Version.Major
+
+# Build candidates from best match down; pick the first whose DLLs actually exist
+$targetFramework = @(
+    if ($runtimeMajor -ge 10) { 'net10' }
+    if ($runtimeMajor -ge 8) { 'net8' }
+    if ($runtimeMajor -ge 6) { 'net6' }
+) | Where-Object { Test-Path "$libPath\$_\DuckDB.NET.Data.dll" } | Select-Object -First 1
 
 # Set up native library path for duckdb.dll
 # DuckDB.NET needs to find the native library at runtime
@@ -30,8 +27,8 @@ if ($env:PATH -notlike "*$nativeLibPath*") {
 }
 
 # Load DuckDB.NET assemblies from appropriate location
-if ($targetFramework -and (Test-Path "$libPath\$targetFramework\DuckDB.NET.Data.dll")) {
-    # Load from versioned subdirectory
+if ($targetFramework) {
+    # Load from versioned subdirectory (existence already verified above)
     Add-Type -Path "$libPath\$targetFramework\DuckDB.NET.Data.dll"
     Add-Type -Path "$libPath\$targetFramework\DuckDB.NET.Bindings.dll"
     Write-Verbose "Loaded DuckDB.NET assemblies from lib/$targetFramework (native from lib/core)"
