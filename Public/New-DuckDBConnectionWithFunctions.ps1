@@ -665,29 +665,29 @@ function Add-DuckDBCreateFunctionMethod {
         $methodParams = $closedMethod.GetParameters()
         
         # Prepare arguments based on parameter types
-        $args = @($Name, $actionDelegate)
+        $my_args = @($Name, $actionDelegate)
         
         for ($i = 2; $i -lt $methodParams.Count; $i++) {
             $paramType = $methodParams[$i].ParameterType
             if ($paramType.FullName -eq 'System.Boolean') {
                 if ($methodParams[$i].Name -eq 'isPureFunction') {
-                    $args += $isPureFunction
+                    $my_args += $isPureFunction
                 } else {
-                    $args += $false  # params or other boolean
+                    $my_args += $false  # params or other boolean
                 }
             } elseif ($paramType.FullName -eq 'DuckDB.NET.Data.ScalarFunctionOptions') {
                 $options = [Activator]::CreateInstance($paramType)
                 if ($options | Get-Member -Name 'IsPureFunction' -MemberType Property) {
                     $options.IsPureFunction = $isPureFunction
                 }
-                $args += $options
+                $my_args += $options
             } else {
                 # Unknown parameter type, try to pass default
-                $args += $null
+                $my_args += $null
             }
         }
         
-        $closedMethod.Invoke($this, $args)
+        $closedMethod.Invoke($this, $my_args)
 
         Write-Verbose "Registered scalar function '$Name' with $paramCount parameter(s)"
     }
