@@ -6,7 +6,7 @@
     RootModule         = 'PaperinikDB.psm1'
 
     # Version number of this module.
-    ModuleVersion      = '1.5.2'
+    ModuleVersion      = '1.5.4'
 
     # ID used to uniquely identify this module
     GUID               = '4a07d8a1-0fa8-49b5-a716-ef8c38992822'
@@ -24,7 +24,7 @@
     Description        = 'PaperinikDB is a PowerShell module that provides seamless integration with DuckDB.'
 
     # Functions to export from this module
-    FunctionsToExport  = @('New-DuckDBConnection', 'Out-DuckData')
+    FunctionsToExport  = @('New-DuckDBConnection', 'Out-DuckData', 'Start-DuckDBQuackServer', 'Connect-DuckDBQuack')
 
     # Aliases to export from this module
     AliasesToExport    = @()
@@ -45,7 +45,7 @@
             Category     = 'PowerShell DuckDB SQL Data'
 
             # Keyword tags to help users find this module via navigations and search.
-            Tags         = @('PowerShell', 'DuckDB', 'SQL', 'Data', 'Analysis')
+            Tags         = @('PowerShell', 'DuckDB', 'SQL', 'Data', 'Analysis', 'Quack')
 
             # The web address of an icon which can be used in galleries to represent this module
             #IconUri = "http://pesterbdd.com/images/Pester.png"

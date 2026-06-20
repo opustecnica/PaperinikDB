@@ -127,12 +127,21 @@ function New-DuckDBConnection {
     .PARAMETER AdditionalOptions
     A hashtable of additional DuckDB configuration options to include in the connection string.
     Example: @{ 'enable_external_access' = 'false'; 'allow_unsigned_extensions' = 'true' }
+    Note: the experimental vacuum_rebuild_indexes option (DuckDB v1.5.4+) is an ATTACH-level
+    option and must be applied via SQL: $conn.sql("ATTACH 'db.duckdb' (vacuum_rebuild_indexes) AS db")
+    rather than through the connection string.
 
     .PARAMETER Help
     Displays the full help information for this function.
 
     .PARAMETER Version
     Displays the version and release information for this function.
+
+    .PARAMETER QuackToken
+    An authentication token for connecting to a remote DuckDB Quack server. When supplied,
+    the connection is opened immediately and a named secret of TYPE quack is registered so
+    that subsequent ATTACH 'quack:<host>' calls authenticate automatically.
+    Requires DuckDB v1.5.3 or later (Quack is a core extension from that version).
 
     .OUTPUTS
     DuckDB.NET.Data.DuckDBConnection
@@ -171,6 +180,15 @@ function New-DuckDBConnection {
     PS C:\> $conn.sql("SELECT * FROM my_table")
 
     Connects to a MotherDuck database.
+
+    .EXAMPLE
+    PS C:\> $conn = New-DuckDBConnection -QuackToken 'super_secret'
+    PS C:\> $conn.sql("ATTACH 'quack:localhost' AS remote")
+    PS C:\> $conn.sql("SELECT * FROM remote.my_table")
+
+    Registers a Quack secret and opens the connection ready for remote ATTACH calls.
+    Use Start-DuckDBQuackServer on the server side, or Connect-DuckDBQuack as a
+    one-step convenience wrapper for both the secret registration and ATTACH.
 
     .EXAMPLE
     PS C:\> $conn = New-DuckDBConnection -AdditionalOptions @{ 'enable_external_access' = 'false' }
@@ -212,7 +230,9 @@ function New-DuckDBConnection {
 
         [switch]$Help,
 
-        [switch]$Version
+        [switch]$Version,
+
+        [string]$QuackToken
     )
 
     begin {
@@ -280,9 +300,289 @@ function New-DuckDBConnection {
         }
 
         $connectionString = $connectionStringParts -join ';'
-        Write-Verbose "Connection string: $connectionString"
+        # Make sure tokens are not exposed to logging
+        $safeString = $connectionString -replace '(?i)(motherduck_token|token)\s*=\s*[^;]+', '$1=<redacted>'
+        Write-Verbose "Connection string: $safeString"
 
-        [DuckDB.NET.Data.DuckDBConnection]::new($connectionString)
+        $conn = [DuckDB.NET.Data.DuckDBConnection]::new($connectionString)
+
+        # If a Quack token is provided, open the connection and register a named secret so
+        # that subsequent ATTACH 'quack:<host>' calls authenticate automatically.
+        if ($QuackToken) {
+            $conn.Open()
+            $quackCmd = $conn.CreateCommand()
+            # Escape single quotes to prevent SQL injection in the token value
+            $safeToken = $QuackToken -replace "'", "''"
+            $quackCmd.CommandText = "CREATE OR REPLACE SECRET _quack_secret (TYPE quack, TOKEN '$safeToken')"
+            [void]$quackCmd.ExecuteNonQuery()
+            $quackCmd.Dispose()
+        }
+
+        $conn
+    }
+
+    end {}
+}
+
+function Start-DuckDBQuackServer {
+    <#
+    .SYNOPSIS
+    Starts a DuckDB Quack server in a background thread.
+
+    .DESCRIPTION
+    Starts a DuckDB Quack server using quack_serve(), enabling remote DuckDB instances
+    to connect via the Quack protocol (DuckDB v1.5.3+, HTTP-based, default port 9494).
+    quack_serve() is non-blocking: it launches an HTTP server thread inside DuckDB and
+    returns immediately. The server stays alive as long as the returned handle's
+    Connection property remains open. The same connection can still be queried normally
+    while it is serving remote clients.
+
+    Returns a server handle object with Endpoint, Token, Connection, and a Stop() method.
+
+    .PARAMETER DatabasePath
+    The path to the DuckDB database the server will expose. Defaults to ':memory:'.
+
+    .PARAMETER Endpoint
+    The Quack endpoint address to bind to. Defaults to 'quack:localhost' (port 9494).
+
+    .PARAMETER Token
+    The authentication token clients must supply. If omitted, a random 24-character token
+    is generated and displayed. The token is also available on the returned handle object.
+
+    .PARAMETER Help
+    Displays the full help information for this function.
+
+    .PARAMETER Version
+    Displays the version and release information for this function.
+
+    .OUTPUTS
+    PSCustomObject
+    A server handle with properties: Endpoint, Token, Connection.
+    Call the Stop() method to close the connection and shut down the server.
+
+    .EXAMPLE
+    PS C:\> $server = Start-DuckDBQuackServer -Token 'super_secret'
+    PS C:\> $client = Connect-DuckDBQuack -Token 'super_secret'
+    PS C:\> $client.sql("SELECT * FROM remote.my_table")
+    PS C:\> $client.CloseDB()
+    PS C:\> $server.Stop()
+
+    Starts an in-memory Quack server, connects a client, queries a remote table, then shuts down.
+
+    .EXAMPLE
+    PS C:\> $server = Start-DuckDBQuackServer -DatabasePath 'C:\Data\prod.duckdb' -Token 'prod_token'
+    PS C:\> "Server running at $($server.Endpoint)"
+
+    Starts a Quack server backed by a persistent database file.
+
+    .EXAMPLE
+    PS C:\> $server = Start-DuckDBQuackServer
+    PS C:\> # Token is auto-generated and displayed — copy it for the client side.
+
+    Auto-generates an authentication token and starts the server.
+
+    .NOTES
+        AUTHOR: OpusTecnica - posh@opustecnica.com
+        VERSION: 1.5.4
+        DATE: 2026-06-20T00:00-00:00
+        RELEASES:
+        1.5.4 - Initial release on 2026-06-20
+
+        Requires DuckDB v1.5.3 or later. Quack is a core extension that is auto-installed
+        and auto-loaded on first use.
+        Security: The server binds to localhost by default. Do NOT expose Quack directly
+        to the internet. For remote access use a reverse proxy (e.g., nginx) with TLS.
+        Default port is 9494.
+
+    .LINK
+    Connect-DuckDBQuack
+
+    .LINK
+    New-DuckDBConnection
+    #>
+
+    [CmdletBinding()]
+    param (
+        [string]$DatabasePath = ':memory:',
+
+        [string]$Endpoint = 'quack:localhost',
+
+        [string]$Token,
+
+        [switch]$Help,
+
+        [switch]$Version
+    )
+
+    begin {
+        if ($Help) {
+            Get-Help -Name $MyInvocation.MyCommand -Full
+            $Return = $true
+        } elseif ($Version) {
+            $HelpContent = Get-Help -Name $MyInvocation.MyCommand -Full | Out-String
+            $Notes = [regex]::Match($HelpContent, '(?s)(?<=NOTES\s*).*?(?=(RELATED\sLINKS|--+))').Value -split "`n" |
+                ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
+            Write-Output ($MyInvocation.InvocationName + "`n") $Notes "`n"
+            $Return = $true
+        } else {
+            $Return = $false
+        }
+    }
+
+    process {
+        if ($Return) { return }
+
+        # Auto-generate a token if none supplied
+        if (-not $Token) {
+            $Token = [System.Guid]::NewGuid().ToString('N').Substring(0, 24)
+            Write-Host "Quack server token (auto-generated): $Token"
+        }
+
+        # Escape single quotes to prevent SQL injection
+        $safeToken = $Token -replace "'", "''"
+        $safeEndpoint = $Endpoint -replace "'", "''"
+
+        # quack_serve() is non-blocking — it starts a background HTTP server thread
+        # inside the DuckDB instance and returns immediately. The server stays alive as
+        # long as the connection remains open. The same connection can be queried normally
+        # while it is serving remote clients.
+        $serverConn = New-DuckDBConnection -Path $DatabasePath
+        $serverConn.Open()
+        $serverCmd = $serverConn.CreateCommand()
+        $serverCmd.CommandText = "CALL quack_serve('$safeEndpoint', token => '$safeToken')"
+        [void]$serverCmd.ExecuteNonQuery()
+        $serverCmd.Dispose()
+
+        $serverHandle = [PSCustomObject]@{
+            Endpoint   = $Endpoint
+            Token      = $Token
+            Connection = $serverConn
+        }
+
+        $serverHandle | Add-Member -MemberType ScriptMethod -Name 'Stop' -Value {
+            $this.Connection.CloseDB()
+            Write-Verbose "Quack server at '$($this.Endpoint)' stopped."
+        }
+
+        $serverHandle
+    }
+
+    end {}
+}
+
+function Connect-DuckDBQuack {
+    <#
+    .SYNOPSIS
+    Connects to a remote DuckDB Quack server and returns an open connection with it attached.
+
+    .DESCRIPTION
+    Convenience wrapper that creates a local in-memory DuckDB connection pre-configured with
+    a Quack secret (via New-DuckDBConnection -QuackToken) and immediately ATTACHes the remote
+    Quack server under the given alias. Remote tables are then accessible as <Alias>.<table>.
+
+    .PARAMETER Endpoint
+    The Quack endpoint of the remote server. Defaults to 'quack:localhost'.
+
+    .PARAMETER Token
+    The authentication token matching the one the Quack server was started with.
+
+    .PARAMETER Alias
+    The local alias for the attached remote database. Defaults to 'remote'.
+    Must be a valid SQL identifier (letters, digits, and underscores only).
+
+    .PARAMETER Help
+    Displays the full help information for this function.
+
+    .PARAMETER Version
+    Displays the version and release information for this function.
+
+    .OUTPUTS
+    DuckDB.NET.Data.DuckDBConnection
+    An open DuckDB connection with the remote Quack server attached under the given alias.
+
+    .EXAMPLE
+    PS C:\> $server = Start-DuckDBQuackServer -Token 'secret'
+    PS C:\> $client = Connect-DuckDBQuack -Token 'secret'
+    PS C:\> $client.sql("SELECT * FROM remote.users")
+    PS C:\> $client.CloseDB()
+    PS C:\> $server.Stop()
+
+    Full round-trip: start server, connect client, query a remote table, then clean up.
+
+    .EXAMPLE
+    PS C:\> $client = Connect-DuckDBQuack -Endpoint 'quack:dbserver.local' -Token 'prod_token' -Alias 'prod'
+    PS C:\> $client.sql("SELECT COUNT(*) FROM prod.orders")
+
+    Connects to a remote server with a custom endpoint and alias.
+
+    .NOTES
+        AUTHOR: OpusTecnica - posh@opustecnica.com
+        VERSION: 1.5.4
+        DATE: 2026-06-20T00:00-00:00
+        RELEASES:
+        1.5.4 - Initial release on 2026-06-20
+
+        Requires DuckDB v1.5.3 or later.
+
+    .LINK
+    Start-DuckDBQuackServer
+
+    .LINK
+    New-DuckDBConnection
+    #>
+
+    [CmdletBinding()]
+    param (
+        [string]$Endpoint = 'quack:localhost',
+
+        [string]$Token,
+
+        [string]$Alias = 'remote',
+
+        [switch]$Help,
+
+        [switch]$Version
+    )
+
+    begin {
+        if ($Help) {
+            Get-Help -Name $MyInvocation.MyCommand -Full
+            $Return = $true
+        } elseif ($Version) {
+            $HelpContent = Get-Help -Name $MyInvocation.MyCommand -Full | Out-String
+            $Notes = [regex]::Match($HelpContent, '(?s)(?<=NOTES\s*).*?(?=(RELATED\sLINKS|--+))').Value -split "`n" |
+                ForEach-Object { if ($_ -notmatch '^\s+$') { $_ -replace '(\s\s)+', '  ' } }
+            Write-Output ($MyInvocation.InvocationName + "`n") $Notes "`n"
+            $Return = $true
+        } else {
+            $Return = $false
+        }
+    }
+
+    process {
+        if ($Return) { return }
+
+        # Validate alias is a safe SQL identifier
+        if ($Alias -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
+            throw "Alias '$Alias' is not a valid SQL identifier. Use only letters, digits, and underscores."
+        }
+
+        $conn = New-DuckDBConnection -QuackToken $Token
+
+        # Open the connection if New-DuckDBConnection did not do so already (no QuackToken supplied)
+        if ($conn.State -ne 'Open') {
+            $conn.Open()
+        }
+
+        # Escape endpoint to prevent SQL injection; Alias is already validated above
+        $safeEndpoint = $Endpoint -replace "'", "''"
+
+        $attachCmd = $conn.CreateCommand()
+        $attachCmd.CommandText = "ATTACH '$safeEndpoint' AS $Alias"
+        [void]$attachCmd.ExecuteNonQuery()
+        $attachCmd.Dispose()
+
+        $conn
     }
 
     end {}
@@ -295,8 +595,16 @@ function Add-DuckDBSqlMethod {
 
     .DESCRIPTION
     This script method executes a SQL query on a DuckDB connection. It automatically opens
-    the connection if it's not already open. The query results are returned as PowerShell
-    objects that can be piped to other cmdlets or formatted for display.
+    the connection if it's not already open.
+
+    Row-returning statements (SELECT, FROM, WITH, VALUES, INSERT … RETURNING, table-valued
+    CALL, etc.) stream results as PSCustomObjects, one per row.
+
+    Non-row-returning statements (CREATE, DROP, ALTER, INSERT, UPDATE, DELETE, ATTACH,
+    INSTALL, CALL, COPY, VACUUM, CHECKPOINT, …) execute silently. For DML statements the
+    affected-row count is written to the Verbose stream (use -Verbose to see it).
+
+    The underlying command and reader are disposed automatically after each call.
 
     .PARAMETER query
     The SQL query to be executed. Supports all DuckDB SQL syntax including:
@@ -307,7 +615,8 @@ function Add-DuckDBSqlMethod {
 
     .OUTPUTS
     PSCustomObject[]
-    Query results as PowerShell objects with properties matching column names.
+    For row-returning statements: one PSCustomObject per row, properties matching column names.
+    For DDL/DML statements: no output (affected-row count goes to the Verbose stream).
 
     .EXAMPLE
     PS> $conn.sql("SELECT * FROM Customers")
@@ -340,11 +649,25 @@ function Add-DuckDBSqlMethod {
 
     Calls user-defined functions registered with CreateFunction().
 
+    .EXAMPLE
+    PS> $conn.sql("CREATE TABLE orders (id INT, amount DOUBLE)")
+    PS> $conn.sql("INSERT INTO orders VALUES (1, 99.99), (2, 149.99)")
+    PS> $conn.sql("SELECT COUNT(*) AS n FROM orders")
+
+    DDL and DML execute without returning objects. SELECT reads the results back.
+    Run with -Verbose to see '2 row(s) affected.' for the INSERT.
+
+    .EXAMPLE
+    PS> $conn.sql("INSERT INTO orders VALUES (3, 49.99) RETURNING *")
+
+    INSERT … RETURNING yields the inserted rows as PSCustomObjects.
+
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.2
-        DATE: 2026-04-29T13:47-04:00
+        VERSION: 1.5.4
+        DATE: 2026-06-20T00:00-00:00
         RELEASES:
+        1.5.4 - DDL/DML now uses FieldCount dispatch; reader and command are disposed per call.
         1.5.2 - Updated on 2026-04-29T13:47-04:00
         0.9.2 - Updated on 2026-04-29T13:47-04:00
         0.9.1 - Initial release on 2025-12-23
@@ -359,10 +682,23 @@ function Add-DuckDBSqlMethod {
 
         $cmd = $this.CreateCommand()
         $cmd.CommandText = $query
-
         $reader = $cmd.ExecuteReader()
 
-        Out-DuckData $reader
+        try {
+            if ($reader.FieldCount -gt 0) {
+                # Row-returning statement (SELECT, RETURNING, table-valued CALL, etc.)
+                Out-DuckData $reader
+            } else {
+                # DDL or DML — write affected-row count to Verbose stream when available
+                $affected = $reader.RecordsAffected
+                if ($affected -ge 0) {
+                    Write-Verbose "$affected row(s) affected."
+                }
+            }
+        } finally {
+            $reader.Dispose()
+            $cmd.Dispose()
+        }
     }
 }
 
@@ -1057,18 +1393,28 @@ function Add-DuckDBGetAssemblyVersionsMethod {
 
     .NOTES
     AUTHOR: OpusTecnica - posh@opustecnica.com
-    VERSION: 1.5.2
-    DATE: 2026-04-29T13:47-04:00
+    VERSION: 1.5.4
+    DATE: 2026-06-20T00:00-00:00
     RELEASES:
+    1.5.4 - Switched to AppDomain.GetAssemblies() to avoid duplicate assembly loads via LoadFile.
     1.5.2 - Updated on 2026-04-29T13:47-04:00
     0.9.2 - Updated on 2026-04-29T13:47-04:00
     0.9.1 - Initial release on 2025-12-23
 
-    This method inspects the assemblies loaded from the module's lib directory.
+    This method inspects assemblies already loaded in the current process.
     #>
 
     Update-TypeData -TypeName 'DuckDB.NET.Data.DuckDBConnection' -MemberType ScriptMethod -MemberName GetAssemblyVersions -Force -Value {
-        Get-ChildItem -File -Filter 'DuckDB.NET.*' -Path (Get-Module PaperinikDB | Select-Object @{ Name = 'LibPath' ; Expression = { Join-Path (Split-Path $_.Path) 'lib' } }).LibPath | ForEach-Object { [pscustomobject]@{Assembly = ($_.FullName); Version = ([Reflection.Assembly]::LoadFile("$($_.FullName)").GetName().Version) } }
+        # Use already-loaded assemblies from the shared AppDomain instead of LoadFile,
+        # which would risk loading duplicate assembly instances.
+        [System.AppDomain]::CurrentDomain.GetAssemblies() |
+            Where-Object { $_.GetName().Name -like 'DuckDB.NET.*' } |
+            ForEach-Object {
+                [PSCustomObject]@{
+                    Assembly = $_.Location
+                    Version  = $_.GetName().Version
+                }
+            }
     }
 }
 
@@ -1079,6 +1425,3 @@ Add-DuckDBCreateFunctionMethod
 Add-DuckDBCreateTableFunctionMethod
 Add-DuckDBRemoveFunctionMethod
 Add-DuckDBGetAssemblyVersionsMethod
-
-
-
