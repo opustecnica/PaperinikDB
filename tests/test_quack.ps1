@@ -259,7 +259,7 @@ try {
 Write-Host "`n=== NEW: Module version ===" -ForegroundColor Cyan
 
 $manifest = Import-PowerShellDataFile (Join-Path $PSScriptRoot '..' 'PaperinikDB.psd1')
-Test-Result 'Module version is 1.5.4'  '1.5.4'  $manifest.ModuleVersion
+Test-Result 'Module version is 2.0.1'  '2.0.1'  $manifest.ModuleVersion
 Test-True   'Tags include Quack'       ($manifest.PrivateData.PSData.Tags -contains 'Quack')
 
 # ─────────────────────────────────────────────────────────────────────────────

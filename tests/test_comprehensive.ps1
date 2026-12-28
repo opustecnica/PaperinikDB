@@ -2,7 +2,7 @@
 # Tests both CreateFunction (scalar UDFs) and CreateTableFunction (table-valued UDFs)
 
 # Load module from parent directory
-Import-Module PaperinikDB -Force
+Import-Module (Join-Path $PSScriptRoot '..\PaperinikDB.psd1') -Force -ErrorAction Stop
 
 $conn = New-DuckDBConnection
 $conn.Open()
@@ -104,3 +104,4 @@ Write-Host "Passed: $passed" -ForegroundColor Green
 Write-Host "Failed: $failed" -ForegroundColor $(if ($failed -eq 0) { 'Green' } else { 'Red' })
 
 $conn.Dispose()
+if ($failed -gt 0) { exit 1 }
