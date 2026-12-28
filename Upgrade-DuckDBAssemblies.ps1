@@ -19,6 +19,9 @@ Forces re-download even if assemblies already exist.
 .PARAMETER SkipCompile
 Skips compilation of wrapper DLLs.
 
+.PARAMETER Framework
+Selects the wrapper compilation target without prompting (net6, net8, or net10).
+
 .EXAMPLE
 .\Upgrade-DuckDBAssemblies.ps1
 Downloads and installs the latest stable DuckDB.NET assemblies.
@@ -34,7 +37,9 @@ Requires internet access to download from NuGet.
 
 param(
     [switch]$Force,
-    [switch]$SkipCompile
+    [switch]$SkipCompile,
+    [ValidateSet('net6', 'net8', 'net10')]
+    [string]$Framework
 )
 
 $ErrorActionPreference = 'Stop'
@@ -116,10 +121,94 @@ function Get-NuGetPackage {
     return $extractPath
 }
 
+function Copy-AssemblyFile {
+    param([string]$Source, [string]$Destination)
+
+    $target = Join-Path $Destination (Split-Path $Source -Leaf)
+    # An unchanged DLL may already be loaded in another PowerShell process.
+    if ((Test-Path $target) -and
+        (Get-FileHash $Source).Hash -eq (Get-FileHash $target).Hash) {
+        return
+    }
+    try {
+        Copy-Item -LiteralPath $Source -Destination $target -Force -ErrorAction Stop
+    } catch {
+        throw "Could not install '$target'. Close PowerShell sessions using PaperinikDB and retry from a fresh session. $($_.Exception.Message)"
+    }
+}
+
+function Get-CompatibleFramework {
+    param([string[]]$Candidates, [int]$RuntimeMajor)
+
+    # Prefer modern .NET assets, then compatible .NET Standard assets.
+    $Candidates | Where-Object {
+        ($_ -match '^net(\d+)(?:\.0)?$' -and [int]$Matches[1] -le $RuntimeMajor) -or
+        ($_ -match '^(?:netstandard|\.NETStandard)(2\.[01])$')
+    } | Sort-Object {
+        if ($_ -match '^net(\d+)(?:\.0)?$') { 100 + [int]$Matches[1] }
+        else { [double]($_ -replace '^(?:netstandard|\.NETStandard)', '') }
+    } -Descending | Select-Object -First 1
+}
+
+function Install-PackageDependencies {
+    param(
+        [string]$PackagePath,
+        [string]$Destination,
+        [int]$RuntimeMajor,
+        [hashtable]$Installed
+    )
+
+    $nuspecFile = Get-ChildItem -Path $PackagePath -Filter '*.nuspec' | Select-Object -First 1
+    if (-not $nuspecFile) { throw "No NuGet manifest found in $PackagePath" }
+    [xml]$nuspec = Get-Content $nuspecFile.FullName -Raw
+    $dependenciesNode = $nuspec.SelectSingleNode("/*[local-name()='package']/*[local-name()='metadata']/*[local-name()='dependencies']")
+    if (-not $dependenciesNode) { return }
+
+    $groups = @($dependenciesNode.SelectNodes("*[local-name()='group']"))
+    if ($groups.Count -gt 0) {
+        $groupFramework = Get-CompatibleFramework -Candidates @($groups | ForEach-Object { $_.GetAttribute('targetFramework') }) -RuntimeMajor $RuntimeMajor
+        if (-not $groupFramework) { throw "No compatible dependency group in $($nuspecFile.Name) for .NET $RuntimeMajor" }
+        $group = $groups | Where-Object { $_.GetAttribute('targetFramework') -eq $groupFramework } | Select-Object -First 1
+        $dependencies = @($group.SelectNodes("*[local-name()='dependency']"))
+    } else {
+        $dependencies = @($dependenciesNode.SelectNodes("*[local-name()='dependency']"))
+    }
+
+    foreach ($dependency in $dependencies) {
+        $id = $dependency.GetAttribute('id')
+        $versionSpec = $dependency.GetAttribute('version')
+        # NuGet bare versions are minimum versions; ranges use their inclusive lower bound.
+        # Reject floating/exclusive ranges rather than silently selecting an invalid version.
+        if ($versionSpec -notmatch '^(?:\[)?(\d+\.\d+\.\d+(?:\.\d+)?)(?:$|\]$|,\s*[^)]*[\])]$)') {
+            throw "Unsupported dependency version '$versionSpec' for $id"
+        }
+        $version = $Matches[1]
+        if ($Installed.ContainsKey($id)) {
+            if ([version]$Installed[$id] -lt [version]$version) {
+                throw "Conflicting dependency versions for $id. Requires $version but installed $($Installed[$id])."
+            }
+            continue
+        }
+
+        $dependencyPath = Get-NuGetPackage -PackageId $id -Version $version -OutputPath $tempPath
+        $assetDirectories = @(Get-ChildItem (Join-Path $dependencyPath 'lib') -Directory -ErrorAction SilentlyContinue)
+        $assetFramework = Get-CompatibleFramework -Candidates @($assetDirectories.Name) -RuntimeMajor $RuntimeMajor
+        if (-not $assetFramework) { throw "No compatible managed assets for $id $version on .NET $RuntimeMajor" }
+
+        # Install transitive dependencies before the assembly that references them.
+        $Installed[$id] = $version
+        Install-PackageDependencies -PackagePath $dependencyPath -Destination $Destination -RuntimeMajor $RuntimeMajor -Installed $Installed
+        Get-ChildItem (Join-Path $dependencyPath "lib\$assetFramework") -Filter '*.dll' |
+            ForEach-Object { Copy-AssemblyFile -Source $_.FullName -Destination $Destination }
+        Write-Host "  Installed: $id $version ($assetFramework) -> $Destination"
+    }
+}
+
 #endregion
 
 #region Create Directory Structure
 
+try {
 Write-Host "`nCreating directory structure..." -ForegroundColor Yellow
 
 foreach ($dir in @($corePath, $net6Path, $net8Path, $net10Path, $tempPath)) {
@@ -142,6 +231,10 @@ if (-not $dataVersion -or -not $bindingsVersion) {
     throw 'Failed to determine latest versions. Check your internet connection.'
 }
 
+if ($dataVersion -ne $bindingsVersion) {
+    throw "DuckDB.NET.Data.Full ($dataVersion) and DuckDB.NET.Bindings.Full ($bindingsVersion) must be upgraded together to matching versions."
+}
+
 Write-Host "`nDownloading packages..." -ForegroundColor Yellow
 
 $dataPath = Get-NuGetPackage -PackageId 'DuckDB.NET.Data.Full' -Version $dataVersion -OutputPath $tempPath
@@ -158,7 +251,7 @@ Write-Host "`nInstalling assemblies..." -ForegroundColor Yellow
 # Install native library to core
 $nativePattern = Join-Path $bindingsPath 'runtimes\win-x64\native\duckdb.dll'
 if (Test-Path $nativePattern) {
-    Copy-Item $nativePattern $corePath -Force
+    Copy-AssemblyFile -Source $nativePattern -Destination $corePath
     Write-Host '  Installed: duckdb.dll -> lib/core'
 }
 
@@ -167,11 +260,11 @@ $net6DataDll = Join-Path $dataPath 'lib\net6.0\DuckDB.NET.Data.dll'
 $net6BindingsDll = Join-Path $bindingsPath 'lib\net6.0\DuckDB.NET.Bindings.dll'
 
 if (Test-Path $net6DataDll) {
-    Copy-Item $net6DataDll $net6Path -Force
+    Copy-AssemblyFile -Source $net6DataDll -Destination $net6Path
     Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net6'
 }
 if (Test-Path $net6BindingsDll) {
-    Copy-Item $net6BindingsDll $net6Path -Force
+    Copy-AssemblyFile -Source $net6BindingsDll -Destination $net6Path
     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net6'
 }
 
@@ -180,11 +273,11 @@ $net8DataDll = Join-Path $dataPath 'lib\net8.0\DuckDB.NET.Data.dll'
 $net8BindingsDll = Join-Path $bindingsPath 'lib\net8.0\DuckDB.NET.Bindings.dll'
 
 if (Test-Path $net8DataDll) {
-    Copy-Item $net8DataDll $net8Path -Force
+    Copy-AssemblyFile -Source $net8DataDll -Destination $net8Path
     Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net8'
 }
 if (Test-Path $net8BindingsDll) {
-    Copy-Item $net8BindingsDll $net8Path -Force
+    Copy-AssemblyFile -Source $net8BindingsDll -Destination $net8Path
     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net8'
 }
 
@@ -193,19 +286,37 @@ $net10DataDll = Join-Path $dataPath 'lib\net10.0\DuckDB.NET.Data.dll'
 $net10BindingsDll = Join-Path $bindingsPath 'lib\net10.0\DuckDB.NET.Bindings.dll'
 
 if (Test-Path $net10DataDll) {
-    Copy-Item $net10DataDll $net10Path -Force
+    Copy-AssemblyFile -Source $net10DataDll -Destination $net10Path
     Write-Host '  Installed: DuckDB.NET.Data.dll -> lib/net10'
 }
 if (Test-Path $net10BindingsDll) {
-    Copy-Item $net10BindingsDll $net10Path -Force
+    Copy-AssemblyFile -Source $net10BindingsDll -Destination $net10Path
     Write-Host '  Installed: DuckDB.NET.Bindings.dll -> lib/net10'
+}
+
+# Read NuGet manifests rather than hard-coding dependency versions. DuckDB.NET 2.x
+# requires Apache.Arrow, which itself requires Apache.Arrow.Scalars.
+foreach ($target in @(
+    @{ Path = $net6Path; Major = 6; Source = $net6DataDll }
+    @{ Path = $net8Path; Major = 8; Source = $net8DataDll }
+    @{ Path = $net10Path; Major = 10; Source = $net10DataDll }
+)) {
+    if (Test-Path $target.Source) {
+        $installed = @{
+            'DuckDB.NET.Data.Full' = $dataVersion
+            'DuckDB.NET.Bindings.Full' = $bindingsVersion
+        }
+        Install-PackageDependencies -PackagePath $dataPath -Destination $target.Path -RuntimeMajor $target.Major -Installed $installed
+        Install-PackageDependencies -PackagePath $bindingsPath -Destination $target.Path -RuntimeMajor $target.Major -Installed $installed
+    }
 }
 
 # Also copy to lib root for backward compatibility (may fail if files are locked)
 try {
-    Copy-Item (Join-Path $net8Path 'DuckDB.NET.Data.dll') $libPath -Force -ErrorAction Stop
-    Copy-Item (Join-Path $net8Path 'DuckDB.NET.Bindings.dll') $libPath -Force -ErrorAction Stop
-    Copy-Item (Join-Path $corePath 'duckdb.dll') $libPath -Force -ErrorAction Stop
+    Get-ChildItem $net8Path -Filter '*.dll' |
+        Where-Object { $_.Name -notlike 'PaperinikDB.*' } |
+        ForEach-Object { Copy-AssemblyFile -Source $_.FullName -Destination $libPath }
+    Copy-AssemblyFile -Source (Join-Path $corePath 'duckdb.dll') -Destination $libPath
     Write-Host '  Installed: Backward-compatible copies -> lib/'
 } catch {
     Write-Warning 'Could not update lib/ root (files may be locked). Run in a fresh PowerShell session.'
@@ -259,7 +370,13 @@ if (-not $SkipCompile) {
             $chosenFramework = $null
             $chosenPath = $null
 
-            if ($viableTargets.Count -eq 1) {
+            if ($Framework) {
+                if (-not $viableTargets.Contains($Framework)) {
+                    throw "Framework '$Framework' is unavailable or incompatible with .NET $currentRuntimeMajor."
+                }
+                $chosenFramework = $Framework
+                $chosenPath = $viableTargets[$Framework]
+            } elseif ($viableTargets.Count -eq 1) {
                 $chosenFramework = $orderedKeys[0]
                 $chosenPath = $viableTargets[$chosenFramework]
                 Write-Host "  Using runtime: $chosenFramework" -ForegroundColor Green
@@ -292,8 +409,12 @@ if (-not $SkipCompile) {
             Write-Host "`nCompiling wrapper DLLs for $chosenFramework..." -ForegroundColor Yellow
 
             # Load the assemblies for the chosen framework
-            Add-Type -Path (Join-Path $chosenPath 'DuckDB.NET.Data.dll')
+            Get-ChildItem $chosenPath -Filter '*.dll' |
+                Where-Object { $_.Name -notlike 'DuckDB.*' -and $_.Name -notlike 'PaperinikDB.*' } |
+                Sort-Object { if ($_.Name -eq 'Apache.Arrow.Scalars.dll') { 0 } else { 1 } } |
+                ForEach-Object { Add-Type -Path $_.FullName -ErrorAction Stop }
             Add-Type -Path (Join-Path $chosenPath 'DuckDB.NET.Bindings.dll')
+            Add-Type -Path (Join-Path $chosenPath 'DuckDB.NET.Data.dll')
 
             # Load wrapper source code from .cs files
             $csPath = Join-Path $scriptPath 'cs'
@@ -316,29 +437,31 @@ if (-not $SkipCompile) {
             ) | Select-Object -Unique
 
             # Compile ScalarFunctionWrapper
-            $scalarDllPath = Join-Path $chosenPath 'PaperinikDB.ScalarFunctionWrapper.dll'
+            $scalarDllPath = Join-Path $tempPath 'PaperinikDB.ScalarFunctionWrapper.dll'
             try {
                 Add-Type -TypeDefinition $ScalarFunctionWrapperCode `
                     -ReferencedAssemblies $referencedAssemblies `
                     -OutputAssembly $scalarDllPath `
                     -IgnoreWarnings `
                     -ErrorAction Stop
+                Copy-AssemblyFile -Source $scalarDllPath -Destination $chosenPath
                 Write-Host "  Compiled: PaperinikDB.ScalarFunctionWrapper.dll -> lib/$chosenFramework" -ForegroundColor Green
             } catch {
-                Write-Warning "Failed to compile ScalarFunctionWrapper: $_"
+                throw "Failed to compile ScalarFunctionWrapper: $_"
             }
 
             # Compile TableFunctionWrapper
-            $tableDllPath = Join-Path $chosenPath 'PaperinikDB.TableFunctionWrapper.dll'
+            $tableDllPath = Join-Path $tempPath 'PaperinikDB.TableFunctionWrapper.dll'
             try {
                 Add-Type -TypeDefinition $TableFunctionWrapperCode `
                     -ReferencedAssemblies $referencedAssemblies `
                     -OutputAssembly $tableDllPath `
                     -IgnoreWarnings `
                     -ErrorAction Stop
+                Copy-AssemblyFile -Source $tableDllPath -Destination $chosenPath
                 Write-Host "  Compiled: PaperinikDB.TableFunctionWrapper.dll -> lib/$chosenFramework" -ForegroundColor Green
             } catch {
-                Write-Warning "Failed to compile TableFunctionWrapper: $_"
+                throw "Failed to compile TableFunctionWrapper: $_"
             }
 
             $compiledFramework = $chosenFramework
@@ -380,3 +503,10 @@ Write-Host '  $conn.CreateFunction("test", { param($x) $x * 2 }, @([int]), [int]
 Write-Host '  $conn.sql("SELECT test(21)")'
 
 #endregion
+
+} finally {
+    # Also clean up downloads and temporary compilation outputs on failure.
+    if (Test-Path $tempPath) {
+        Remove-Item $tempPath -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}

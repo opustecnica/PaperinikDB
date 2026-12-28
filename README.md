@@ -226,9 +226,36 @@ $data = $conn.sql("SELECT * FROM my_table")
 
 ## Requirements
 
-- **PowerShell**: 5.1 or higher (7.x recommended)
-- **.NET**: .NET 6.0 or .NET 8.0
-- **DuckDB**: Automatically included (DuckDB.NET.Data.dll)
+- **PowerShell / .NET for DuckDB.NET 2.x**: PowerShell 7.4+ running on .NET 8 or later
+- **DuckDB**: Bundled native library and matching DuckDB.NET managed assemblies
+- **Dependencies**: Apache.Arrow and Apache.Arrow.Scalars are installed by the upgrade script
+
+### Upgrading DuckDB assemblies
+
+Close PowerShell sessions using PaperinikDB before upgrading: loaded DLLs cannot
+be replaced reliably, and `Import-Module -Force` does not unload .NET assemblies.
+In a fresh session, run:
+
+```powershell
+.\Upgrade-DuckDBAssemblies.ps1 -Framework net10 # Use net8 on .NET 8
+.\Update-HelpVersions.ps1
+```
+
+Restart PowerShell again before importing and testing:
+
+```powershell
+Import-Module .\PaperinikDB.psd1
+$conn = New-DuckDBConnection
+$conn.sql('FROM pragma_version();')
+$conn.CloseDB()
+.\tests\test_upgrade.ps1
+```
+
+The upgrade script reads package manifests to install managed dependencies,
+including transitive dependencies. `Update-HelpVersions.ps1` only updates help
+metadata from `PaperinikDB.psd1`; it does not install libraries or change the
+module version. DuckDB.NET 2.x also introduces API/type changes; see its
+[upgrade guide](https://duckdb.net/docs/upgrade-to-2.0.html).
 
 ## Testing
 

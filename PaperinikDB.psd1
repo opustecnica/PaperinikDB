@@ -6,7 +6,7 @@
     RootModule         = 'PaperinikDB.psm1'
 
     # Version number of this module.
-    ModuleVersion      = '1.5.4'
+    ModuleVersion      = '2.0.1'
 
     # ID used to uniquely identify this module
     GUID               = '4a07d8a1-0fa8-49b5-a716-ef8c38992822'
