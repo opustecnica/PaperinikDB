@@ -29,8 +29,8 @@ function Out-DuckData {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.2
-        DATE: 2026-04-29T13:47-04:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.2 - Updated on 2026-04-29T13:47-04:00
         0.9.1 - Updated on 2025-12-23T17:57-05:00
@@ -198,8 +198,8 @@ function New-DuckDBConnection {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.2
-        DATE: 2026-04-29T13:47-04:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.2 - Updated on 2026-04-29T13:47-04:00
         0.9.1 - Updated on 2025-12-23T17:57-05:00
@@ -383,8 +383,8 @@ function Start-DuckDBQuackServer {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.4
-        DATE: 2026-06-20T00:00-00:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.4 - Initial release on 2026-06-20
 
@@ -517,8 +517,8 @@ function Connect-DuckDBQuack {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.4
-        DATE: 2026-06-20T00:00-00:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.4 - Initial release on 2026-06-20
 
@@ -664,8 +664,8 @@ function Add-DuckDBSqlMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.4
-        DATE: 2026-06-20T00:00-00:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.4 - DDL/DML now uses FieldCount dispatch; reader and command are disposed per call.
         1.5.2 - Updated on 2026-04-29T13:47-04:00
@@ -738,8 +738,8 @@ function Add-DuckDBCloseDBMethod {
 
     .NOTES
         AUTHOR: OpusTecnica - posh@opustecnica.com
-        VERSION: 1.5.2
-        DATE: 2026-04-29T13:47-04:00
+        VERSION: 2.0.1
+        DATE: 2026-12-28
         RELEASES:
         1.5.2 - Updated on 2026-04-29T13:47-04:00
         0.9.2 - Updated on 2026-04-29T13:47-04:00
@@ -878,8 +878,8 @@ function Add-DuckDBCreateFunctionMethod {
 
     .NOTES
     AUTHOR: OpusTecnica - posh@opustecnica.com
-    VERSION: 1.5.2
-    DATE: 2026-04-29T13:47-04:00
+    VERSION: 2.0.1
+    DATE: 2026-12-28
     RELEASES:
     1.5.2 - Updated on 2026-04-29T13:47-04:00
     0.9.2 - Updated on 2026-04-29T13:47-04:00
@@ -1153,8 +1153,8 @@ function Add-DuckDBCreateTableFunctionMethod {
 
     .NOTES
     AUTHOR: OpusTecnica - posh@opustecnica.com
-    VERSION: 1.5.2
-    DATE: 2026-04-29T13:47-04:00
+    VERSION: 2.0.1
+    DATE: 2026-12-28
     RELEASES:
     1.5.2 - Updated on 2026-04-29T13:47-04:00
     0.9.2 - Updated on 2026-04-29T13:47-04:00
@@ -1344,8 +1344,8 @@ function Add-DuckDBRemoveFunctionMethod {
 
     .NOTES
     AUTHOR: OpusTecnica - posh@opustecnica.com
-    VERSION: 1.5.2
-    DATE: 2026-04-29T13:47-04:00
+    VERSION: 2.0.1
+    DATE: 2026-12-28
     RELEASES:
     1.5.2 - Updated on 2026-04-29T13:47-04:00
     0.9.2 - Updated on 2026-04-29T13:47-04:00
@@ -1393,8 +1393,8 @@ function Add-DuckDBGetAssemblyVersionsMethod {
 
     .NOTES
     AUTHOR: OpusTecnica - posh@opustecnica.com
-    VERSION: 1.5.4
-    DATE: 2026-06-20T00:00-00:00
+    VERSION: 2.0.1
+    DATE: 2026-12-28
     RELEASES:
     1.5.4 - Switched to AppDomain.GetAssemblies() to avoid duplicate assembly loads via LoadFile.
     1.5.2 - Updated on 2026-04-29T13:47-04:00
@@ -1425,3 +1425,4 @@ Add-DuckDBCreateFunctionMethod
 Add-DuckDBCreateTableFunctionMethod
 Add-DuckDBRemoveFunctionMethod
 Add-DuckDBGetAssemblyVersionsMethod
+
